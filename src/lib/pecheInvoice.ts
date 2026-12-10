@@ -128,7 +128,6 @@ export function buildPecheInvoicePdf(
   const amountPaid = options?.amountPaid ?? reservation.montant_paye ?? 0;
   const amountTtc = options?.totalTtc ?? (reservation.type_paiement === "deposit" ? reservation.montant_total : null) ?? amountPaid;
   const balance = options?.balance ?? Math.max(0, amountTtc - amountPaid);
-  const isPayZenDeposit = balance > 0 && options?.balance === undefined && reservation.type_paiement === "deposit";
   const amountHt = amountTtc / (1 + TVA_RATE);
   const tva = amountTtc - amountHt;
   const designation = options?.designation || `Pêche au gros - ${formulaLabel(reservation.formule)}`;
@@ -187,18 +186,16 @@ export function buildPecheInvoicePdf(
           textLine(`Créneau : ${slotsLabel(reservation.slots)}`, 42, 470, 10),
         ]
       : [boldLine("Date de sortie : À fixer", 42, 492, 11)]),
-    ...(isPayZenDeposit ? [
+    ...(balance > 0 ? [
       textLine(`Prix total de la prestation TTC : ${money(amountTtc)}`, 42, 454, 10),
-      textLine(`Acompte de 30 % payé via PayZen : ${money(amountPaid)}`, 42, 434, 10),
-      boldLine(`Solde restant à régler : ${money(balance)}`, 42, 416, 11),
-      textLine("Statut : Acompte encaissé — solde en attente de règlement.", 42, 398, 10),
+      textLine(`Dont TVA à 5 % : ${money(tva)}`, 42, 436, 10),
+      ...(options?.paymentMethod ? [textLine(`Mode de règlement : ${options.paymentMethod}`, 280, 436, 10)] : []),
+      textLine(`Acompte de 30 % déjà encaissé : ${money(amountPaid)}`, 42, 418, 10),
+      boldLine(`Solde restant à régler le jour de la prestation : ${money(balance)}`, 42, 398, 11),
     ] : [
       textLine(`Mode de règlement : ${safeText(options?.paymentMethod, "PayZen")}`, 42, 454, 10),
-      ...(balance > 0 ? [
-        textLine(`Acompte encaissé : ${money(amountPaid)}`, 42, 434, 10),
-        textLine(`Solde restant : ${money(balance)}`, 42, 416, 10),
-        textLine("Solde à régler le jour de la prestation.", 42, 398, 10),
-      ] : [textLine(`Montant payé : ${money(amountPaid)}`, 42, 438, 10)]),
+      textLine(`Montant payé : ${money(amountPaid)}`, 42, 438, 10),
+      textLine(`Solde restant : ${money(0)}`, 280, 438, 10),
     ]),
     ...(options?.validUntil ? [textLine(`Validité de l’offre : jusqu’au ${new Date(`${options.validUntil}T00:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC" })}`, 42, validityY, 10)] : []),
     ...(options?.showSalonBookingAccess ? [

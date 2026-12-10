@@ -51,8 +51,8 @@ test("facture Charter Salon avec accents, TVA 5 % et date à fixer", () => {
   assert.match(pdf, /Mode de paiement : TPE/);
   assert.match(pdf, /Validité de l\\222offre : jusqu\\222au 31 janvier 2027/);
   assert.match(pdf, /Tous les montants sont exprimés en F CFP\./);
-  assert.doesNotMatch(pdf, /Acompte encaissé/);
-  assert.doesNotMatch(pdf, /Solde restant/);
+  assert.doesNotMatch(pdf, /Acompte de 30 % déjà encaissé/);
+  assert.match(pdf, /Solde restant : 0 F CFP/);
   assert.doesNotMatch(pdf, /310 000/);
   assert.doesNotMatch(pdf, /PayZen/);
   assert.match(pdf,/42 194 511 80 re f/);assert.match(pdf,/42 170 511 1 re f/);assert.match(pdf,/42 144 Td \(Merci pour votre confiance\./);assert.match(pdf,/42 124 Td \(Tahiti Trip Fishing\)/);
@@ -82,17 +82,15 @@ test("facture Charter Salon avec acompte sans chevauchement vertical", () => {
     { salon: true, paymentMethod: "TPE", validUntil: "31 janvier 2027", showSalonBookingAccess: true },
   ).pdf.toString("latin1");
 
-  assert.match(pdf, /Acompte encaissé : 87 000 F CFP/);
-  assert.match(pdf, /Solde restant : 203 000 F CFP/);
-  assert.match(pdf, /Solde à régler au plus tard la veille du départ\./);
+  assert.match(pdf, /Acompte de 30 % déjà encaissé : 87 000 F CFP/);
+  assert.match(pdf, /Solde restant à régler au plus tard la veille du départ : 203 000 F CFP/);
 
   const verticalPositions = [
     "Total HT :",
     "TVA 5 % :",
-    "Total TTC :",
-    "Acompte encaissé :",
-    "Solde restant :",
-    "Solde à régler",
+    "Prix total de la prestation TTC :",
+    "Acompte de 30 % déjà encaissé :",
+    "Solde restant à régler au plus tard la veille du départ :",
     "Mode de paiement :",
     "Validité de l\\222offre :",
     "Tous les montants",

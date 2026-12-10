@@ -71,7 +71,7 @@ export function buildCharterInvoicePdf(
   options?: { salon?: boolean; paymentMethod?: string; validUntil?: string; showSalonBookingAccess?: boolean }
 ) {
   const invoiceNumber = getCharterInvoiceNumber(reservation.id, paidAt);
-  const paymentLabel = reservation.type_paiement === "deposit" ? "Acompte 30 %" : "Paiement intégral";
+  const hasBalance = reservation.montant_solde > 0;
   const dates = reservation.date_fin === reservation.date_debut
     ? reservation.date_debut
     : `${reservation.date_debut} au ${reservation.date_fin}`;
@@ -98,7 +98,29 @@ export function buildCharterInvoicePdf(
     line(`Participants : ${reservation.nombre_personnes}`, 54, 504, 11),
     line(`Date de sortie : ${dateText}`,54,482,11),
     ...(drinkLabel(reservation) ? [line(drinkLabel(reservation), 54, 460, 11)] : []),
-    ...(salonAmounts?[line(`Total HT : ${formatXpf(salonAmounts.ht)}`,54,430,11),line(`TVA 5 % : ${formatXpf(salonAmounts.tva)}`,54,408,11),line(`Total TTC : ${formatXpf(salonAmounts.ttc)}`,54,386,12,true),...(reservation.montant_solde>0?[line(`Acompte encaissé : ${formatXpf(reservation.montant_paye)}`,54,342,11),line(`Solde restant : ${formatXpf(reservation.montant_solde)}`,54,320,11),line("Solde à régler au plus tard la veille du départ.",54,298,10)]:[]),line(`Mode de paiement : ${options?.paymentMethod||"-"}`,54,reservation.montant_solde>0?252:342,11),line(`Validité de l’offre : jusqu’au ${validity}`,54,reservation.montant_solde>0?230:320,10),line("Tous les montants sont exprimés en F CFP.",54,reservation.montant_solde>0?208:298,9)]:[line(`Montant total : ${formatXpf(reservation.montant_total)}`,54,420,12,true),line(`Type de paiement : ${paymentLabel}`,54,396,11),line(`Montant payé : ${formatXpf(reservation.montant_paye)}`,54,374,11),line(`Solde restant : ${formatXpf(reservation.montant_solde)}`,54,352,11),line("Tous les montants sont exprimés en F CFP.",54,322,9)]),
+    ...(salonAmounts ? [
+      line(`Total HT : ${formatXpf(salonAmounts.ht)}`, 54, 430, 11),
+      line(`TVA 5 % : ${formatXpf(salonAmounts.tva)}`, 54, 408, 11),
+      line(`${hasBalance ? "Prix total de la prestation TTC" : "Total TTC"} : ${formatXpf(salonAmounts.ttc)}`, 54, 386, 12, true),
+      ...(hasBalance ? [
+        line(`Acompte de 30 % déjà encaissé : ${formatXpf(reservation.montant_paye)}`, 54, 342, 11),
+        line(`Solde restant à régler au plus tard la veille du départ : ${formatXpf(reservation.montant_solde)}`, 54, 320, 11, true),
+      ] : [line(`Solde restant : ${formatXpf(0)}`, 280, 386, 11)]),
+      line(`Mode de paiement : ${options?.paymentMethod || "-"}`, 54, hasBalance ? 252 : 342, 11),
+      line(`Validité de l’offre : jusqu’au ${validity}`, 54, hasBalance ? 230 : 320, 10),
+      line("Tous les montants sont exprimés en F CFP.", 54, hasBalance ? 208 : 298, 9),
+    ] : [
+      line(`${hasBalance ? "Prix total de la prestation" : "Montant total"} : ${formatXpf(reservation.montant_total)}`, 54, 420, 12, true),
+      ...(hasBalance ? [
+        line(`Acompte de 30 % déjà encaissé : ${formatXpf(reservation.montant_paye)}`, 54, 396, 11),
+        line(`Solde restant à régler au plus tard la veille du départ : ${formatXpf(reservation.montant_solde)}`, 54, 374, 11, true),
+      ] : [
+        line("Type de paiement : Paiement intégral", 54, 396, 11),
+        line(`Montant payé : ${formatXpf(reservation.montant_paye)}`, 54, 374, 11),
+        line(`Solde restant : ${formatXpf(0)}`, 54, 352, 11),
+      ]),
+      line("Tous les montants sont exprimés en F CFP.", 54, 322, 9),
+    ]),
     ...(options?.showSalonBookingAccess ? [
       "0.88 0.97 0.98 rg", `42 ${bookingLayout.blockBottom} 511 ${bookingLayout.blockHeight} re f`, "0.03 0.32 0.36 rg",
       line("POUR CHOISIR VOTRE DATE",58,bookingLayout.blockTop-22,14,true),

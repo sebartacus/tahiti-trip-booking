@@ -38,7 +38,7 @@ assert(pdf.includes("2 976"), "TVA 5+1 incorrecte.");
 assert(pdf.includes("62 500"), "TTC 5+1 incorrect.");
 assert(pdf.includes("18 750"), "Acompte 5+1 incorrect.");
 assert(pdf.includes("43 750"), "Solde 5+1 incorrect.");
-assert(pdf.includes("Solde a regler le jour de la prestation.")||pdf.includes("Solde à régler le jour de la prestation."), "Mention de solde absente.");
+assert(pdf.includes("Solde restant à régler le jour de la prestation : 43 750 F CFP"), "Mention de solde absente.");
 assert(pdf.includes("Carte bancaire - TPE"), "Paiement Salon absent.");
 assert(
   pdf.includes("Validité de l'offre : jusqu'au 20 novembre 2026")||pdf.includes("Validité de l\\222offre : jusqu\\222au 20 novembre 2026"),

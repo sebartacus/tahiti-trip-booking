@@ -199,14 +199,15 @@ export function buildBaleinesInvoicePdf(
     ...(options.composition
       ? [textLine(`Composition : ${options.composition}`, 42, 438, 9)]
       : []),
-    textLine(`Mode de reglement : ${paymentMethod}`, 42, 420, 10),
+    textLine(`Mode de reglement : ${paymentMethod}`, options.balance ? 300 : 42, 420, 10),
     ...(options.balance
       ? [
-          textLine(`Acompte encaisse : ${money(options.amountPaid || 0)}`, 42, 402, 10),
-          textLine(`Solde restant : ${money(options.balance)}`, 42, 384, 10),
-          textLine("Solde a regler le jour de la prestation.", 42, 366, 10),
+          textLine(`Prix total de la prestation TTC : ${money(amountTtc)}`, 42, 420, 10),
+          textLine(`Dont TVA à 5 % : ${money(tva)}`, 42, 402, 10),
+          textLine(`Acompte de 30 % déjà encaissé : ${money(options.amountPaid ?? 0)}`, 42, 384, 10),
+          boldLine(`Solde restant à régler le jour de la prestation : ${money(options.balance)}`, 42, 366, 10),
         ]
-      : [textLine(`Montant paye : ${money(amountTtc)}`, 42, 402, 10)]),
+      : [textLine(`Montant paye : ${money(amountTtc)}`, 42, 402, 10), textLine(`Solde restant : ${money(0)}`, 280, 402, 10)]),
     ...(options.validUntil
       ? [boldLine(getInvoiceValidityText(options.validUntil), 42, options.balance ? 346 : 382, 10)]
       : []),

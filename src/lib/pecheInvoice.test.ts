@@ -24,7 +24,7 @@ test("facture Salon Pêche calcule la TVA à 5 %", () => {
   assert.match(pdf,/42 314 511 80 re f/);assert.match(pdf,/42 290 511 1 re f/);assert.match(pdf,/42 260 Td \(Merci pour votre confiance\./);assert.match(pdf,/42 240 Td \(Tahiti Trip Fishing\)/);
 });
 
-test("facture privatisation Pêche avec acompte",()=>{const invoice=buildPecheInvoicePdf({id:"deposit",date_sortie:null,formule:"morning",slots:null,nombre_personnes:4,responsable_prenom:"A",responsable_nom:"B",responsable_email:null,responsable_telephone:"1",montant_paye:23700},new Date(),{designation:"Privatisation",totalTtc:79000,amountPaid:23700,balance:55300,validUntil:"2027-01-31",showSalonBookingAccess:true});const pdf=invoice.pdf.toString("latin1");assert.match(pdf,/79 000/);assert.match(pdf,/23 700/);assert.match(pdf,/55 300/);assert.match(pdf,/Solde à régler/);assert.match(pdf,/42 274 511 80 re f/);assert.match(pdf,/42 250 511 1 re f/)});
+test("facture privatisation Pêche avec acompte",()=>{const invoice=buildPecheInvoicePdf({id:"deposit",date_sortie:null,formule:"morning",slots:null,nombre_personnes:4,responsable_prenom:"A",responsable_nom:"B",responsable_email:null,responsable_telephone:"1",montant_paye:23700},new Date(),{designation:"Privatisation",totalTtc:79000,amountPaid:23700,balance:55300,validUntil:"2027-01-31",showSalonBookingAccess:true});const pdf=invoice.pdf.toString("latin1");assert.match(pdf,/79 000/);assert.match(pdf,/23 700/);assert.match(pdf,/55 300/);assert.match(pdf,/Solde restant à régler/);assert.match(pdf,/42 274 511 80 re f/);assert.match(pdf,/42 250 511 1 re f/)});
 
 test("facture Pêche réservée conserve la date et le créneau", () => {
   const invoice = buildPecheInvoicePdf({ id: "reserved-test", date_sortie: "2026-12-10", formule: "afternoon", slots: ["afternoon"], nombre_personnes: 1, responsable_prenom: "Élodie", responsable_nom: "Test", responsable_email: null, responsable_telephone: "000", montant_paye: 33_000 });
@@ -49,14 +49,15 @@ test("facture PayZen Pêche : TVA sur la prestation et récapitulatif de l’aco
   assert.match(pdf, /443 558 Td \(6 429\)/);
   assert.match(pdf, /505 558 Td \(135 000\)/);
   assert.match(pdf, /Prix total de la prestation TTC : 135 000 F CFP/);
-  assert.match(pdf, /Acompte de 30 % payé via PayZen : 40 500 F CFP/);
-  assert.match(pdf, /\/F2 11 Tf 42 416 Td \(Solde restant à régler : 94 500 F CFP\)/);
-  assert.match(pdf, /Statut : Acompte encaissé .* solde en attente de règlement/);
+  assert.match(pdf, /Acompte de 30 % déjà encaissé : 40 500 F CFP/);
+  assert.match(pdf, /\/F2 11 Tf 42 398 Td \(Solde restant à régler le jour de la prestation : 94 500 F CFP\)/);
+  assert.match(pdf, /Dont TVA à 5 % : 6 429 F CFP/);
 
   const full = buildPecheInvoicePdf({
     ...reservation, montant_paye: 135_000, type_paiement: "full",
   }).pdf.toString("latin1");
   assert.match(full, /505 558 Td \(135 000\)/);
   assert.match(full, /Montant payé : 135 000 F CFP/);
-  assert.doesNotMatch(full, /Acompte|Solde restant/);
+  assert.match(full, /Solde restant : 0 F CFP/);
+  assert.doesNotMatch(full, /Acompte/);
 });
