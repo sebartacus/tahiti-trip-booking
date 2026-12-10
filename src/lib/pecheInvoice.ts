@@ -9,6 +9,8 @@ export type PecheInvoiceReservation = {
   responsable_email: string | null;
   responsable_telephone: string | null;
   montant_paye: number | null;
+  montant_total?: number | null;
+  type_paiement?: string | null;
 };
 
 const PAGE_WIDTH = 595;
@@ -123,13 +125,16 @@ export function buildPecheInvoicePdf(
   options?: { invoiceNumber?: string; replacesInvoiceNumber?: string; designation?: string; paymentMethod?: string; validUntil?: string | null; totalTtc?: number; amountPaid?: number; balance?: number; showSalonBookingAccess?: boolean }
 ) {
   const invoiceNumber = options?.invoiceNumber ?? getPecheInvoiceNumber(reservation.id, paidAt);
-  const amountTtc = options?.totalTtc ?? reservation.montant_paye ?? 0;
+  const amountPaid = options?.amountPaid ?? reservation.montant_paye ?? 0;
+  const amountTtc = options?.totalTtc ?? (reservation.type_paiement === "deposit" ? reservation.montant_total : null) ?? amountPaid;
+  const balance = options?.balance ?? Math.max(0, amountTtc - amountPaid);
+  const isPayZenDeposit = balance > 0 && options?.balance === undefined && reservation.type_paiement === "deposit";
   const amountHt = amountTtc / (1 + TVA_RATE);
   const tva = amountTtc - amountHt;
   const designation = options?.designation || `Pêche au gros - ${formulaLabel(reservation.formule)}`;
   const invoiceDate = paidAt.toLocaleDateString("fr-FR", options?.replacesInvoiceNumber ? { timeZone: "Pacific/Tahiti" } : undefined);
-  const validityY = options?.balance ? 378 : 418;
-  const lastContentY = options?.validUntil ? validityY : (options?.balance ? 398 : 438);
+  const validityY = balance > 0 ? 378 : 418;
+  const lastContentY = options?.validUntil ? validityY : (balance > 0 ? 398 : 438);
   const bookingLayout = salonBookingLayout(lastContentY);
 
   const content = [
@@ -182,8 +187,19 @@ export function buildPecheInvoicePdf(
           textLine(`Créneau : ${slotsLabel(reservation.slots)}`, 42, 470, 10),
         ]
       : [boldLine("Date de sortie : À fixer", 42, 492, 11)]),
-    textLine(`Mode de règlement : ${safeText(options?.paymentMethod, "PayZen")}`, 42, 454, 10),
-    ...(options?.balance ? [textLine(`Acompte encaissé : ${money(options.amountPaid||0)}`,42,434,10),textLine(`Solde restant : ${money(options.balance)}`,42,416,10),textLine("Solde à régler le jour de la prestation.",42,398,10)] : [textLine(`Montant payé : ${money(amountTtc)}`, 42, 438, 10)]),
+    ...(isPayZenDeposit ? [
+      textLine(`Prix total de la prestation TTC : ${money(amountTtc)}`, 42, 454, 10),
+      textLine(`Acompte de 30 % payé via PayZen : ${money(amountPaid)}`, 42, 434, 10),
+      boldLine(`Solde restant à régler : ${money(balance)}`, 42, 416, 11),
+      textLine("Statut : Acompte encaissé — solde en attente de règlement.", 42, 398, 10),
+    ] : [
+      textLine(`Mode de règlement : ${safeText(options?.paymentMethod, "PayZen")}`, 42, 454, 10),
+      ...(balance > 0 ? [
+        textLine(`Acompte encaissé : ${money(amountPaid)}`, 42, 434, 10),
+        textLine(`Solde restant : ${money(balance)}`, 42, 416, 10),
+        textLine("Solde à régler le jour de la prestation.", 42, 398, 10),
+      ] : [textLine(`Montant payé : ${money(amountPaid)}`, 42, 438, 10)]),
+    ]),
     ...(options?.validUntil ? [textLine(`Validité de l’offre : jusqu’au ${new Date(`${options.validUntil}T00:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC" })}`, 42, validityY, 10)] : []),
     ...(options?.showSalonBookingAccess ? [
       "0.88 0.97 0.98 rg", filledRect(42, bookingLayout.blockBottom, 511, bookingLayout.blockHeight), "0.05 0.30 0.40 rg",

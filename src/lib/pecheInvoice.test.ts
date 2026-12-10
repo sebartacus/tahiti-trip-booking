@@ -34,3 +34,29 @@ test("facture Pêche réservée conserve la date et le créneau", () => {
   assert.doesNotMatch(pdf, /À fixer/);
   assert.doesNotMatch(pdf,/reprendre-offre/);
 });
+
+test("facture PayZen Pêche : TVA sur la prestation et récapitulatif de l’acompte", () => {
+  const reservation = {
+    id: "payzen-test", date_sortie: "2026-12-10", formule: "full_day",
+    slots: ["morning", "afternoon"], nombre_personnes: 4,
+    responsable_prenom: "Test", responsable_nom: "Client", responsable_email: null,
+    responsable_telephone: "000", montant_total: 135_000, montant_paye: 40_500,
+    type_paiement: "deposit",
+  };
+  const pdf = buildPecheInvoicePdf(reservation).pdf.toString("latin1");
+  assert.match(pdf, /Pêche au gros - Journée complète/);
+  assert.match(pdf, /354 558 Td \(128 571\)/);
+  assert.match(pdf, /443 558 Td \(6 429\)/);
+  assert.match(pdf, /505 558 Td \(135 000\)/);
+  assert.match(pdf, /Prix total de la prestation TTC : 135 000 F CFP/);
+  assert.match(pdf, /Acompte de 30 % payé via PayZen : 40 500 F CFP/);
+  assert.match(pdf, /\/F2 11 Tf 42 416 Td \(Solde restant à régler : 94 500 F CFP\)/);
+  assert.match(pdf, /Statut : Acompte encaissé .* solde en attente de règlement/);
+
+  const full = buildPecheInvoicePdf({
+    ...reservation, montant_paye: 135_000, type_paiement: "full",
+  }).pdf.toString("latin1");
+  assert.match(full, /505 558 Td \(135 000\)/);
+  assert.match(full, /Montant payé : 135 000 F CFP/);
+  assert.doesNotMatch(full, /Acompte|Solde restant/);
+});

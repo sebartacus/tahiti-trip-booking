@@ -104,7 +104,9 @@ test("demi-journée : même réservation, paiement/client identiques, ancien cr�
   assert.ok(pdf.includes(result.invoiceNumber!));
   assert.ok(pdf.includes("Annule et remplace la facture n° PEC-2026-111111"));
   assert.ok(pdf.includes("Date de sortie : "+newDate));
-  assert.ok(pdf.includes("28 500"));
+  assert.ok(pdf.includes("Acompte de 30 % payé via PayZen : 28 500 F CFP"));
+  assert.ok(pdf.includes("Prix total de la prestation TTC : 95 000 F CFP"));
+  assert.ok(pdf.includes("Solde restant à régler : 66 500 F CFP"));
   assert.deepEqual(removed,[]);
 });
 test("full_day réserve les deux nouveaux slots et libère les deux anciens", async () => {

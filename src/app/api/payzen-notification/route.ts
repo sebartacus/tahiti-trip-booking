@@ -76,34 +76,55 @@ async function generatePermisInvoice(reservation: PermisInvoiceReservation) {
   return { invoiceNumber, invoicePath, pdf };
 }
 
-async function generatePecheInvoice(reservation: PecheInvoiceReservation) {
-  const { invoiceNumber, pdf } = buildPecheInvoicePdf(reservation);
-  const invoicePath = `factures/peche/${invoiceNumber}.pdf`;
-
-  const { error: uploadError } = await supabase.storage
-    .from("documents-permis")
-    .upload(invoicePath, pdf, {
-      contentType: "application/pdf",
-      upsert: true,
-    });
-
-  if (uploadError) {
-    return { error: uploadError.message };
+async function getOrGeneratePecheInvoice(
+  reservation: PecheInvoiceReservation & { facture_numero: string | null; facture_url: string | null },
+) {
+  if (reservation.facture_numero || reservation.facture_url) {
+    if (!reservation.facture_numero || !reservation.facture_url) {
+      return { error: "Référence de facture Pêche incomplète." };
+    }
+    const { data, error } = await supabase.storage
+      .from("documents-permis")
+      .download(reservation.facture_url);
+    if (error) return { error: error.message };
+    return { invoiceNumber: reservation.facture_numero, pdf: Buffer.from(await data.arrayBuffer()) };
   }
 
-  const { error: updateError } = await supabase
+  const { invoiceNumber, pdf } = buildPecheInvoicePdf(reservation);
+  const invoicePath = `factures/peche/${reservation.id}/${invoiceNumber}.pdf`;
+  const storage = supabase.storage.from("documents-permis");
+  const { error: uploadError } = await storage.upload(invoicePath, pdf, {
+    contentType: "application/pdf",
+    upsert: false,
+  });
+
+  let storedPdf = pdf;
+  if (uploadError) {
+    // A previous attempt may have uploaded this reservation’s PDF before linking it.
+    const { data, error } = await storage.download(invoicePath);
+    if (error) return { error: uploadError.message };
+    storedPdf = Buffer.from(await data.arrayBuffer());
+  }
+
+  const { data: linkedInvoice, error: updateError } = await supabase
     .from("reservations_peche")
     .update({
       facture_numero: invoiceNumber,
       facture_url: invoicePath,
     })
-    .eq("id", reservation.id);
+    .eq("id", reservation.id)
+    .is("facture_numero", null)
+    .is("facture_url", null)
+    .select("facture_numero")
+    .maybeSingle();
 
   if (updateError) {
     return { error: updateError.message };
   }
 
-  return { invoiceNumber, invoicePath, pdf };
+  if (!linkedInvoice) return { error: "Une facture Pêche a déjà été associée à cette réservation." };
+
+  return { invoiceNumber, pdf: storedPdf };
 }
 
 function getBaseUrl(request: Request) {
@@ -272,7 +293,7 @@ export async function POST(request: Request) {
     const reservationResponse = await supabase
       .from("reservations_peche")
       .select(
-        "id,date_sortie,formule,slots,nombre_personnes,responsable_prenom,responsable_nom,responsable_email,responsable_telephone,montant_paye,email_sent,facture_numero,facture_url"
+        "id,date_sortie,formule,slots,nombre_personnes,responsable_prenom,responsable_nom,responsable_email,responsable_telephone,montant_paye,montant_total,type_paiement,email_sent,facture_numero,facture_url"
       )
       .eq("id", reservationId)
       .single();
@@ -282,7 +303,7 @@ export async function POST(request: Request) {
     if (reservationResponse.error || !reservationResponse.data) {
       console.error(reservationResponse.error);
     } else {
-      const reservation = reservationResponse.data as PecheEmailReservation & {
+      const reservation = reservationResponse.data as PecheEmailReservation & PecheInvoiceReservation & {
         email_sent: boolean | null;
         facture_numero: string | null;
         facture_url: string | null;
@@ -291,7 +312,7 @@ export async function POST(request: Request) {
       if (reservation.email_sent) {
         emailStatus = "already_sent";
       } else {
-        const invoiceResult = await generatePecheInvoice(reservation);
+        const invoiceResult = await getOrGeneratePecheInvoice(reservation);
 
         if (
           invoiceResult.error ||
